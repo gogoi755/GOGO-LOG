@@ -1,0 +1,6 @@
+{
+  "name": "GOGO LOG - Shop Attendance Ledger",
+  "description": "Comprehensive shop staff attendance, leave management, and payroll ledger application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
