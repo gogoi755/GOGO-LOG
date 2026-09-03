@@ -1,0 +1,18 @@
+{
+  "name": "GOGO LOG - Shop Attendance Ledger",
+  "short_name": "GOGO LOG",
+  "description": "Comprehensive shop staff attendance, leave management, and payroll ledger application.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020307",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

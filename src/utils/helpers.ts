@@ -72,6 +72,15 @@ export const fmtTime = (iso?: string | null) => {
   return `${h}:${m} ${ampm}`;
 };
 
+export const currentTimeFormatted = () => {
+  const d = new Date();
+  let h = d.getHours();
+  const m = pad(d.getMinutes());
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+};
+
 export const fmtDateHuman = (s: string) =>
   parseDate(s).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
@@ -217,6 +226,9 @@ export function calcPayslip(emp: Employee, state: AppState, periodStart: string,
    ============================================================ */
 export const DEFAULT_SETTINGS: Settings = {
   shopName: "My Shop",
+  shopId: "gogolog",
+  ownerId: "owner",
+  ownerPassword: "1234",
   checkInTime: "09:30",
   checkOutTime: "19:00",
   graceMinutes: 10,
@@ -224,18 +236,46 @@ export const DEFAULT_SETTINGS: Settings = {
   ownerPin: "1234",
 };
 
-export function seedState(): AppState {
+export function seedState(customShopId = "gogolog", customOwnerId = "owner", customPassword = "1234", customShopName = "My Shop"): AppState {
   const emps: Employee[] = [
-    { id: uid(), employeeCode: "EMP001", name: "Asha Rao", mobile: "9876543210", address: "12 MG Road", department: "Sales", designation: "Sales Associate", doj: "2023-03-01", salaryType: "monthly", basicSalary: 18000, dailyWage: 700, hourlyRate: 100, standardHours: 8, otRate: 120, bonus: 0, allowances: 1000, emergencyName: "Ravi Rao", emergencyPhone: "9876500000", status: "active", photo: null },
-    { id: uid(), employeeCode: "EMP002", name: "Farhan Sheikh", mobile: "9876500001", address: "45 Park Street", department: "Warehouse", designation: "Stock Handler", doj: "2022-11-15", salaryType: "daily", basicSalary: 0, dailyWage: 650, hourlyRate: 85, standardHours: 8, otRate: 100, bonus: 0, allowances: 0, emergencyName: "Nafisa Sheikh", emergencyPhone: "9876500002", status: "active", photo: null },
-    { id: uid(), employeeCode: "EMP003", name: "Priya Nair", mobile: "9876500003", address: "8 Church Lane", department: "Sales", designation: "Cashier", doj: "2024-01-10", salaryType: "hourly", basicSalary: 0, dailyWage: 0, hourlyRate: 110, standardHours: 7, otRate: 130, bonus: 0, allowances: 500, emergencyName: "Meena Nair", emergencyPhone: "9876500004", status: "active", photo: null },
+    { id: uid(), employeeCode: "EMP001", name: "Asha Rao", pin: "1234", mobile: "9876543210", address: "12 MG Road", department: "Sales", designation: "Sales Associate", doj: "2023-03-01", salaryType: "monthly", basicSalary: 18000, dailyWage: 700, hourlyRate: 100, standardHours: 8, otRate: 120, bonus: 0, allowances: 1000, emergencyName: "Ravi Rao", emergencyPhone: "9876500000", status: "active", photo: null },
+    { id: uid(), employeeCode: "EMP002", name: "Farhan Sheikh", pin: "1234", mobile: "9876500001", address: "45 Park Street", department: "Warehouse", designation: "Stock Handler", doj: "2022-11-15", salaryType: "daily", basicSalary: 0, dailyWage: 650, hourlyRate: 85, standardHours: 8, otRate: 100, bonus: 0, allowances: 0, emergencyName: "Nafisa Sheikh", emergencyPhone: "9876500002", status: "active", photo: null },
+    { id: uid(), employeeCode: "EMP003", name: "Priya Nair", pin: "1234", mobile: "9876500003", address: "8 Church Lane", department: "Sales", designation: "Cashier", doj: "2024-01-10", salaryType: "hourly", basicSalary: 0, dailyWage: 0, hourlyRate: 110, standardHours: 7, otRate: 130, bonus: 0, allowances: 500, emergencyName: "Meena Nair", emergencyPhone: "9876500004", status: "active", photo: null },
   ];
   return {
     employees: emps,
     attendance: {},
     leaves: [],
     payments: {},
-    settings: DEFAULT_SETTINGS,
+    broadcasts: [
+      {
+        id: uid(),
+        title: "Welcome to our Shop Portal!",
+        message: "Welcome team! Please make sure to record your daily tasks and check inventory during your shift. Have a wonderful and productive day!",
+        priority: "normal",
+        targetType: "all",
+        targetName: "All Staff",
+        senderName: customShopName || "Store Owner",
+        createdAt: Date.now() - 3600000 * 2,
+        readBy: [],
+        hasTask: true,
+        taskDetails: {
+          taskText: "Daily opening check & shelf organization",
+          dueDate: todayStr(),
+          dueTime: "18:00",
+          priority: "normal",
+          completedBy: [],
+        },
+      },
+    ],
+    settings: {
+      ...DEFAULT_SETTINGS,
+      shopName: customShopName,
+      shopId: customShopId,
+      ownerId: customOwnerId,
+      ownerPassword: customPassword,
+      ownerPin: customPassword,
+    },
     auditLog: [],
   };
 }

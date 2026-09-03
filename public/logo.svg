@@ -1,0 +1,55 @@
+<svg width="512" height="512" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gArcGrad" x1="40" y1="240" x2="240" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E50FF" />
+      <stop offset="35%" stop-color="#0080FF" />
+      <stop offset="70%" stop-color="#00C4FE" />
+      <stop offset="100%" stop-color="#00E5C9" />
+    </linearGradient>
+    <linearGradient id="penBodyGrad" x1="190" y1="90" x2="230" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B4DB" />
+      <stop offset="100%" stop-color="#00E5C9" />
+    </linearGradient>
+    <linearGradient id="paperFoldShadow" x1="120" y1="210" x2="160" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B8D4" />
+      <stop offset="100%" stop-color="#00838F" />
+    </linearGradient>
+  </defs>
+
+  <!-- Stylized G Arc -->
+  <path
+    d="M 170 42 C 105 42 52 95 52 160 C 52 225 105 278 170 278 C 215 278 248 255 260 220 L 205 220 C 196 235 184 242 170 242 C 125 242 88 205 88 160 C 88 115 125 78 170 78 C 192 78 212 87 225 102 L 248 75 C 228 55 200 42 170 42 Z"
+    fill="url(#gArcGrad)"
+  />
+
+  <!-- Navy Base Pod -->
+  <path
+    d="M 132 172 C 132 158 144 146 158 146 L 242 146 C 256 146 268 158 268 172 L 268 204 C 268 238 238 265 204 265 L 158 265 C 132 265 118 245 122 220 Z"
+    fill="#0F172A"
+  />
+
+  <!-- Underfold Shadow -->
+  <path
+    d="M 122 220 C 126 235 140 248 165 248 L 205 248 C 175 248 148 238 122 220 Z"
+    fill="url(#paperFoldShadow)"
+  />
+
+  <!-- White Document Page -->
+  <path
+    d="M 152 170 L 234 170 C 240 170 244 174 243 180 L 236 216 C 234 224 226 230 218 230 L 136 230 C 126 230 130 215 138 202 C 145 190 148 178 152 170 Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- 3 Task Lines -->
+  <line x1="165" y1="184" x2="218" y2="184" stroke="#0F172A" stroke-width="5.5" stroke-linecap="round" />
+  <line x1="160" y1="198" x2="212" y2="198" stroke="#0F172A" stroke-width="5.5" stroke-linecap="round" />
+  <line x1="155" y1="212" x2="200" y2="212" stroke="#0F172A" stroke-width="5.5" stroke-linecap="round" />
+
+  <!-- Pen Stylus & Nib -->
+  <g transform="translate(230, 84) rotate(-35)">
+    <rect x="-11" y="-30" width="22" height="24" rx="4" fill="url(#penBodyGrad)" />
+    <path d="M -11 -6 L -9 8 L 0 24 L 9 8 L 11 -6 Z" fill="#0F172A" />
+    <circle cx="0" cy="8" r="2.2" fill="#FFFFFF" />
+    <line x1="0" y1="8" x2="0" y2="24" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+  </g>
+</svg>

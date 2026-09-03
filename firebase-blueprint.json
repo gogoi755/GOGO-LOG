@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "AppData": {
+      "title": "AppData",
+      "description": "Store state per shop/account for real-time synchronization",
+      "type": "object",
+      "properties": {
+        "stateJson": {
+          "type": "string",
+          "description": "Full serialized AppState JSON"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last updated timestamp"
+        },
+        "shopId": {
+          "type": "string",
+          "description": "Normalized shop / account ID"
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Name of the shop"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner login ID"
+        },
+        "ownerPassword": {
+          "type": "string",
+          "description": "Owner login password"
+        },
+        "employeeCount": {
+          "type": "number",
+          "description": "Total employees count"
+        }
+      },
+      "required": ["stateJson", "updatedAt"]
+    },
+    "Backup": {
+      "title": "Backup",
+      "description": "Timestamped snapshot backup",
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "type": "number",
+          "description": "Backup creation timestamp"
+        },
+        "note": {
+          "type": "string",
+          "description": "Backup note"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Account ID"
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Shop name"
+        },
+        "employeeCount": {
+          "type": "number",
+          "description": "Number of employees"
+        },
+        "attendanceDateCount": {
+          "type": "number",
+          "description": "Number of attendance dates"
+        },
+        "stateJson": {
+          "type": "string",
+          "description": "Full serialized AppState JSON"
+        }
+      },
+      "required": ["timestamp", "stateJson"]
+    }
+  },
+  "firestore": {
+    "/app_data/{docId}": {
+      "schema": "AppData",
+      "description": "Application state document per account"
+    },
+    "/backups/{backupId}": {
+      "schema": "Backup",
+      "description": "Manual or automated backup snapshots"
+    }
+  }
+}

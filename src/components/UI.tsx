@@ -1,7 +1,8 @@
 import React, { ReactNode, ComponentPropsWithoutRef } from "react";
-import { X, Building2, LogOut, LucideIcon } from "lucide-react";
+import { X, LogOut, LucideIcon } from "lucide-react";
 import { T, displaySerif, STATUS_META } from "../utils/helpers";
 import { ToastMessage } from "../types";
+import { LogoIcon } from "./Logo";
 
 export function Stamp({ status }: { status?: string | null }) {
   if (!status) return <span className="text-xs" style={{ color: T.inkSoft }}>—</span>;
@@ -125,7 +126,19 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
   );
 }
 
-export function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: string | number; color: string }) {
+export function StatCard({
+  icon: Icon,
+  label,
+  value,
+  color = T.primary,
+  sub,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string | number;
+  color?: string;
+  sub?: string;
+}) {
   return (
     <Card className="p-4 transition-all hover:shadow-md relative overflow-hidden" style={{ borderTop: `3px solid ${color}` }}>
       <div className="flex items-center justify-between mb-2">
@@ -139,6 +152,11 @@ export function StatCard({ icon: Icon, label, value, color }: { icon: LucideIcon
       <div className="text-xs font-semibold mt-1" style={{ color: T.inkSoft }}>
         {label}
       </div>
+      {sub && (
+        <div className="text-[11px] font-medium mt-0.5" style={{ color: T.inkSoft }}>
+          {sub}
+        </div>
+      )}
     </Card>
   );
 }
@@ -204,8 +222,8 @@ export function Shell({
         }}
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
-            <Building2 size={20} />
+          <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm p-1">
+            <LogoIcon size={32} />
           </div>
           <div>
             <div className="font-bold text-base leading-tight tracking-tight">

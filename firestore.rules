@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // App state singleton document for real-time synchronization
+    match /app_data/{docId} {
+      allow read, write: if true;
+    }
+    // Periodic & manual cloud backups collection
+    match /backups/{backupId} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -2,6 +2,8 @@ export interface Employee {
   id: string;
   employeeCode: string;
   name: string;
+  pin?: string;
+  password?: string;
   mobile: string;
   address: string;
   department: string;
@@ -21,10 +23,48 @@ export interface Employee {
   photo?: string | null;
 }
 
+export interface DailyTask {
+  id: string;
+  number: number;
+  text: string;
+  time?: string;
+  completed: boolean;
+  createdAt: number;
+  assignedBy?: "owner" | "self";
+  priority?: "low" | "normal" | "urgent";
+  broadcastId?: string;
+  dueDate?: string;
+  dueTime?: string;
+}
+
+export interface BroadcastTaskDetails {
+  taskText: string;
+  dueDate?: string;
+  dueTime?: string;
+  priority?: "low" | "normal" | "urgent";
+  completedBy?: string[];
+}
+
+export interface BroadcastMessage {
+  id: string;
+  title: string;
+  message: string;
+  priority: "normal" | "important" | "urgent";
+  targetType: "all" | "employee" | "department";
+  targetId?: string;
+  targetName?: string;
+  senderName: string;
+  createdAt: number;
+  readBy: string[];
+  hasTask?: boolean;
+  taskDetails?: BroadcastTaskDetails;
+}
+
 export interface AttendanceRecord {
   checkIn?: string | null;
   checkOut?: string | null;
   manualStatus?: "present" | "late" | "half-day" | "absent" | "leave" | "working" | null;
+  tasks?: DailyTask[];
 }
 
 export interface LeaveRequest {
@@ -74,11 +114,18 @@ export interface PeriodPaymentData {
 
 export interface Settings {
   shopName: string;
+  shopId?: string;
+  ownerId?: string;
+  ownerPassword?: string;
   checkInTime: string;
   checkOutTime: string;
   graceMinutes: number;
   standardHours: number;
   ownerPin: string;
+  googleSpreadsheetId?: string;
+  googleSpreadsheetUrl?: string;
+  googleSheetName?: string;
+  googleAutoSyncNewStaff?: boolean;
 }
 
 export interface AuditLogItem {
@@ -94,6 +141,7 @@ export interface AppState {
   attendance: Record<string, Record<string, AttendanceRecord>>; // dateStr -> employeeId -> record
   leaves: LeaveRequest[];
   payments: Record<string, PeriodPaymentData>; // periodYYYYMM -> PeriodPaymentData
+  broadcasts?: BroadcastMessage[];
   settings: Settings;
   auditLog: AuditLogItem[];
 }

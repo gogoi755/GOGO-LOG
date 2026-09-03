@@ -7,7 +7,8 @@ import {
   Users, Calendar, Wallet, FileText, Plus, Check, Clock, ChevronRight,
   ChevronLeft, Search, Download, Edit2, Trash2, Umbrella, Bell, Settings,
   Printer, AlertCircle, TrendingUp, CheckCircle2, XCircle,
-  BarChart3, RefreshCw, Save, Home
+  BarChart3, RefreshCw, Save, Home, ListTodo, Film, Cloud, CloudUpload, Database,
+  Eye, EyeOff, Copy, Smartphone, ShieldCheck, KeyRound, Lock, Megaphone, FileSpreadsheet
 } from "lucide-react";
 import {
   T, displaySerif, todayStr, addDays, getDayStatus, hoursForRecord,
@@ -16,11 +17,26 @@ import {
 } from "../utils/helpers";
 import { AppState, Employee, LeaveRequest, Payslip, Settings as SettingsType, ToastMessage } from "../types";
 import { Card, Button, Field, Input, Select, TextArea, Modal, StatCard, Stamp, Shell, toast } from "./UI";
+import { CloudBackupModal } from "./CloudBackupModal";
+import { BroadcastTasksView } from "./BroadcastTasksView";
+import { GoogleSheetsIntegrationModal } from "./GoogleSheetsIntegrationModal";
+import { appendEmployeeToSheet, getCachedGoogleToken } from "../lib/googleSheets";
+import { saveToCloudFirestore, ACTIVE_ACCOUNT_STORAGE_KEY } from "../lib/firebase";
 
 /* ============================================================
    OWNER: DASHBOARD
    ============================================================ */
-export function OwnerDashboard({ state }: { state: AppState; setState: React.Dispatch<React.SetStateAction<AppState>>; setToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>> }) {
+export function OwnerDashboard({
+  state,
+  setState,
+  setToasts,
+  onNavigateTab,
+}: {
+  state: AppState;
+  setState: React.Dispatch<React.SetStateAction<AppState>>;
+  setToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>>;
+  onNavigateTab?: (t: string) => void;
+}) {
   const today = todayStr();
   const activeEmps = state.employees.filter((e) => e.status === "active");
 
@@ -57,6 +73,42 @@ export function OwnerDashboard({ state }: { state: AppState; setState: React.Dis
         <StatCard icon={TrendingUp} label="Currently Working" value={currentlyWorking} color={T.accent} />
         <StatCard icon={BarChart3} label="Hours Logged Today" value={totalHoursToday.toFixed(1)} color={T.primary} />
       </div>
+
+      {/* Broadcasts & Staff Tasks Quick Banner */}
+      <Card
+        className="p-4 border border-indigo-200 bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-900 text-white rounded-xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 cursor-pointer hover:shadow-md transition-all"
+        onClick={() => onNavigateTab?.("broadcasts")}
+      >
+        <div className="flex items-center gap-3">
+          <span className="p-2.5 rounded-xl bg-indigo-600/30 text-indigo-300 border border-indigo-400/30 shrink-0">
+            <Megaphone size={20} />
+          </span>
+          <div>
+            <div className="text-sm font-bold text-white flex items-center gap-2">
+              <span>Broadcast Messages & Staff Tasks</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/40 text-indigo-200 border border-indigo-400/30">
+                {(state.broadcasts || []).length} Active
+              </span>
+            </div>
+            <p className="text-xs text-indigo-200/90 mt-0.5">
+              {(state.broadcasts && state.broadcasts.length > 0)
+                ? `Latest Notice: "${state.broadcasts[0].title}"${state.broadcasts[0].hasTask ? " (with task assigned)" : ""}`
+                : "Send store announcements and assign daily duties directly to employees."}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onNavigateTab?.("broadcasts");
+          }}
+          className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-500 hover:bg-indigo-600 text-white shadow-xs transition-colors shrink-0 flex items-center gap-1.5"
+        >
+          <Megaphone size={13} />
+          <span>Open Broadcasts & Tasks</span>
+        </button>
+      </Card>
 
       {pendingLeaves.length > 0 && (
         <Card className="p-3 flex items-center gap-3" style={{ backgroundColor: T.warnTint, borderColor: T.warn }}>
@@ -173,6 +225,19 @@ function EmployeeForm({
         <Field label="Contact Number"><Input value={f.emergencyPhone || ""} onChange={set("emergencyPhone")} /></Field>
       </div>
 
+      <h4 className="text-xs font-bold uppercase tracking-wide mb-2 mt-4" style={{ color: T.primary }}>Login & Security</h4>
+      <Field label="Staff Login PIN / Password">
+        <Input
+          type="text"
+          placeholder="Default: 1234"
+          value={f.pin || f.password || ""}
+          onChange={(e) => {
+            setF((prev: any) => ({ ...prev, pin: e.target.value, password: e.target.value }));
+          }}
+        />
+        <span className="text-[10px] text-slate-500">Employee uses this PIN/password on their Android phone to check in and submit tasks.</span>
+      </Field>
+
       <div className="flex gap-2 mt-5">
         <Button variant="ghost" onClick={onCancel} className="flex-1 justify-center">Cancel</Button>
         <Button variant="primary" onClick={() => onSave(f)} className="flex-1 justify-center">
@@ -225,14 +290,44 @@ export function OwnerEmployees({
         allowances: f.allowances || 0,
         emergencyName: f.emergencyName || "",
         emergencyPhone: f.emergencyPhone || "",
+        pin: f.pin || f.password || "1234",
+        password: f.password || f.pin || "1234",
         status: f.status || "active",
         photo: null,
       };
       setState((s) => ({ ...s, employees: [...s.employees, emp] }));
       logAudit("employeeCreated", emp.id, emp.name);
       toast(setToasts, "Employee added");
+
+      // Auto-save to Google Sheets if connected
+      const gToken = getCachedGoogleToken();
+      const gSheetId = state.settings.googleSpreadsheetId;
+      if (gToken && gSheetId && state.settings.googleAutoSyncNewStaff !== false) {
+        appendEmployeeToSheet(
+          emp,
+          { shopName: state.settings.shopName || "GOGO LOG", shopId: state.settings.shopId || "gogolog" },
+          gToken,
+          gSheetId,
+          state.settings.googleSheetName || "Staff Passwords & IDs"
+        )
+          .then((ok) => {
+            if (ok) {
+              toast(setToasts, `Saved ${emp.name}'s ID & Password to Google Sheets!`, "success");
+            }
+          })
+          .catch((err) => {
+            console.warn("Failed to auto-save to Google Sheet:", err);
+          });
+      }
     } else if (modal?.mode === "edit" && modal.emp) {
-      setState((s) => ({ ...s, employees: s.employees.map((e) => (e.id === modal.emp!.id ? { ...e, ...f } : e)) }));
+      setState((s) => ({
+        ...s,
+        employees: s.employees.map((e) =>
+          e.id === modal.emp!.id
+            ? { ...e, ...f, pin: f.pin || f.password || e.pin || "1234", password: f.password || f.pin || e.password || "1234" }
+            : e
+        ),
+      }));
       logAudit("employeeUpdated", modal.emp.id, f.name || modal.emp.name);
       toast(setToasts, "Employee updated");
     }
@@ -311,6 +406,7 @@ export function OwnerEmployees({
               ["Standard Hours", modal.emp.standardHours],
               ["Overtime Rate", money(modal.emp.otRate)],
               ["Emergency Contact", `${modal.emp.emergencyName || "—"} (${modal.emp.emergencyPhone || "—"})`],
+              ["Login PIN / Password", modal.emp.pin || modal.emp.password || "1234"],
               ["Status", modal.emp.status],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between py-1" style={{ borderBottom: `1px dashed ${T.lineSoft}` }}>
@@ -347,6 +443,7 @@ export function OwnerAttendance({
 }) {
   const [date, setDate] = useState(todayStr());
   const [editing, setEditing] = useState<string | null>(null); // employeeId
+  const [viewingTasksEmp, setViewingTasksEmp] = useState<{ name: string; tasks: any[] } | null>(null);
   const activeEmps = state.employees.filter((e) => e.status === "active");
 
   const setRecord = (empId: string, patch: Record<string, any>) => {
@@ -388,6 +485,7 @@ export function OwnerAttendance({
               <th className="text-left px-3 py-2 text-xs uppercase font-semibold" style={{ color: T.inkSoft }}>Employee</th>
               <th className="text-left px-3 py-2 text-xs uppercase font-semibold" style={{ color: T.inkSoft }}>Check-in</th>
               <th className="text-left px-3 py-2 text-xs uppercase font-semibold" style={{ color: T.inkSoft }}>Check-out</th>
+              <th className="text-left px-3 py-2 text-xs uppercase font-semibold" style={{ color: T.inkSoft }}>Tasks Log</th>
               <th className="text-left px-3 py-2 text-xs uppercase font-semibold" style={{ color: T.inkSoft }}>Status</th>
               <th className="px-3 py-2"></th>
             </tr>
@@ -397,6 +495,7 @@ export function OwnerAttendance({
               const rec = state.attendance[date]?.[e.id];
               const status = getDayStatus(state, e.id, date);
               const isEditing = editing === e.id;
+              const hasTasks = Boolean(rec?.tasks && rec.tasks.length > 0);
               return (
                 <tr key={e.id} style={{ borderBottom: i < activeEmps.length - 1 ? `1px dashed ${T.lineSoft}` : "none" }}>
                   <td className="px-3 py-2 font-medium" style={{ color: T.ink }}>{e.name}</td>
@@ -412,6 +511,19 @@ export function OwnerAttendance({
                       <Input type="time" defaultValue={toTimeInput(rec?.checkOut)} onChange={(ev) => setRecord(e.id, { checkOut: toIso(ev.target.value), manualStatus: null })} style={{ width: 110 }} />
                     ) : (
                       <span className="font-mono text-xs">{fmtTime(rec?.checkOut)}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {hasTasks ? (
+                      <button
+                        type="button"
+                        onClick={() => setViewingTasksEmp({ name: e.name, tasks: rec!.tasks! })}
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                      >
+                        <ListTodo size={12} /> {rec!.tasks!.length} {rec!.tasks!.length === 1 ? "task" : "tasks"}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-3 py-2"><Stamp status={status} /></td>
@@ -438,6 +550,44 @@ export function OwnerAttendance({
           </tbody>
         </table>
       </Card>
+
+      {/* View Employee Tasks Modal */}
+      {viewingTasksEmp && (
+        <Modal
+          title={`Daily Tasks — ${viewingTasksEmp.name} (${fmtDateHuman(date)})`}
+          onClose={() => setViewingTasksEmp(null)}
+        >
+          <div className="space-y-3">
+            <div className="text-xs text-slate-500 font-medium">
+              Numbered tasks completed by employee during working shift:
+            </div>
+            <div className="space-y-2">
+              {viewingTasksEmp.tasks.map((t: any) => (
+                <div key={t.id} className="p-3 rounded-lg border flex items-start gap-3 bg-white" style={{ borderColor: T.line }}>
+                  <span className="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 font-extrabold flex items-center justify-center text-xs shrink-0">
+                    {t.number}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-sm font-medium ${t.completed ? "line-through text-slate-400" : "text-slate-900"}`}>
+                      {t.text}
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                        <Clock size={11} /> {t.time || "--:--"}
+                      </span>
+                      {t.completed ? (
+                        <span className="text-[11px] font-semibold text-emerald-600">✓ Completed</span>
+                      ) : (
+                        <span className="text-[11px] font-medium text-amber-600">In Progress</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -783,30 +933,196 @@ export function SettingsModal({
   state,
   setState,
   onClose,
+  onOpenCloudBackup,
+  onOpenGoogleSheets,
   setToasts,
 }: {
   state: AppState;
   setState: React.Dispatch<React.SetStateAction<AppState>>;
   onClose: () => void;
+  onOpenCloudBackup?: () => void;
+  onOpenGoogleSheets?: () => void;
   setToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>>;
 }) {
-  const [f, setF] = useState<SettingsType>(state.settings);
-  const save = () => {
-    setState((s) => ({ ...s, settings: f }));
-    toast(setToasts, "Settings saved");
-    onClose();
+  const [f, setF] = useState<SettingsType>({
+    ...state.settings,
+    shopId: state.settings?.shopId || "gogolog",
+    ownerId: state.settings?.ownerId || "owner",
+    ownerPassword: state.settings?.ownerPassword || state.settings?.ownerPin || "1234",
+  });
+  const [showPass, setShowPass] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const updatedSettings = {
+        ...f,
+        ownerPin: f.ownerPassword || f.ownerPin || "1234",
+        ownerPassword: f.ownerPassword || f.ownerPin || "1234",
+      };
+
+      const newState: AppState = {
+        ...state,
+        settings: updatedSettings,
+      };
+
+      setState(newState);
+
+      // Save to Google Cloud Firestore under active account ID
+      const accountId = f.shopId || "gogolog";
+      await saveToCloudFirestore(newState, accountId);
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, accountId);
+      }
+
+      toast(setToasts, "Settings & Cloud Credentials saved!", "success");
+      onClose();
+    } catch {
+      toast(setToasts, "Saved locally; will sync to cloud when connected", "warn");
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const copyCredentials = () => {
+    const text = `Shop Name: ${f.shopName}\nShop Cloud ID: ${f.shopId || "gogolog"}\nOwner Login ID: ${f.ownerId || "owner"}\nPassword: ${f.ownerPassword || f.ownerPin || "1234"}`;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      toast(setToasts, "Credentials copied to clipboard!", "success");
+    } else {
+      toast(setToasts, `ID: ${f.ownerId} | Pass: ${f.ownerPassword}`, "success");
+    }
+  };
+
   return (
-    <Modal title="Shop Settings" onClose={onClose}>
-      <Field label="Shop Name"><Input value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} /></Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Standard Check-in"><Input type="time" value={f.checkInTime} onChange={(e) => setF({ ...f, checkInTime: e.target.value })} /></Field>
-        <Field label="Standard Check-out"><Input type="time" value={f.checkOutTime} onChange={(e) => setF({ ...f, checkOutTime: e.target.value })} /></Field>
-        <Field label="Late Grace (minutes)"><Input type="number" value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) })} /></Field>
-        <Field label="Standard Hours/Day"><Input type="number" value={f.standardHours} onChange={(e) => setF({ ...f, standardHours: Number(e.target.value) })} /></Field>
+    <Modal title="Shop Settings & Credentials" onClose={onClose} wide>
+      <div className="space-y-4">
+        {/* Multi-Device Cloud Sync Card */}
+        <div className="p-3.5 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 text-white border border-indigo-500/30 shadow-sm">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Smartphone className="text-cyan-400" size={18} />
+              <span className="font-bold text-sm text-cyan-300">Multi-Device Cloud Login</span>
+            </div>
+            <button
+              type="button"
+              onClick={copyCredentials}
+              className="inline-flex items-center gap-1 text-xs bg-white/10 hover:bg-white/20 text-cyan-200 px-2.5 py-1 rounded-md border border-cyan-400/20 transition-colors"
+            >
+              <Copy size={12} /> Copy Credentials
+            </button>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Enter these credentials on any Android phone, tablet, or laptop to sync attendance, shifts, and payroll in real time.
+          </p>
+        </div>
+
+        {/* Credentials Form */}
+        <div className="p-3.5 rounded-lg border border-indigo-100 bg-indigo-50/40 space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+            <KeyRound size={14} className="text-indigo-600" />
+            <span>Owner Account Credentials</span>
+          </h4>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Field label="Shop Cloud ID / Key">
+              <Input
+                value={f.shopId || "gogolog"}
+                onChange={(e) => setF({ ...f, shopId: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })}
+                placeholder="e.g. dadul_shop"
+              />
+            </Field>
+            <Field label="Owner Login ID / Username">
+              <Input
+                value={f.ownerId || "owner"}
+                onChange={(e) => setF({ ...f, ownerId: e.target.value })}
+                placeholder="e.g. dadul677 or owner"
+              />
+            </Field>
+            <Field label="Owner Password">
+              <div className="relative">
+                <Input
+                  type={showPass ? "text" : "password"}
+                  value={f.ownerPassword || f.ownerPin || "1234"}
+                  onChange={(e) => setF({ ...f, ownerPassword: e.target.value, ownerPin: e.target.value })}
+                  placeholder="Enter password"
+                  className="pr-9 font-mono text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </Field>
+          </div>
+        </div>
+
+        {/* General Shop Settings */}
+        <div>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Shop & Shift Times</h4>
+          <Field label="Shop Name">
+            <Input value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} />
+          </Field>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Field label="Check-in Time"><Input type="time" value={f.checkInTime} onChange={(e) => setF({ ...f, checkInTime: e.target.value })} /></Field>
+            <Field label="Check-out Time"><Input type="time" value={f.checkOutTime} onChange={(e) => setF({ ...f, checkOutTime: e.target.value })} /></Field>
+            <Field label="Late Grace (mins)"><Input type="number" value={f.graceMinutes} onChange={(e) => setF({ ...f, graceMinutes: Number(e.target.value) })} /></Field>
+            <Field label="Hours / Day"><Input type="number" value={f.standardHours} onChange={(e) => setF({ ...f, standardHours: Number(e.target.value) })} /></Field>
+          </div>
+        </div>
+
+        {onOpenGoogleSheets && (
+          <div className="pt-2 pb-1 border-t border-dashed border-slate-200">
+            <Button
+              variant="ghost"
+              className="w-full justify-center text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300"
+              onClick={() => {
+                onClose();
+                onOpenGoogleSheets();
+              }}
+            >
+              <FileSpreadsheet size={14} className="text-emerald-700" />
+              <span>
+                {state.settings.googleSpreadsheetId
+                  ? "Google Sheets Connected (Sync Staff Passwords & IDs)"
+                  : "Connect with Google Sheets (Save Register IDs & Passwords)"}
+              </span>
+            </Button>
+          </div>
+        )}
+
+        {onOpenCloudBackup && (
+          <div className="pb-1">
+            <Button
+              variant="ghost"
+              className="w-full justify-center text-xs font-semibold text-blue-700 bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200"
+              onClick={() => {
+                onClose();
+                onOpenCloudBackup();
+              }}
+            >
+              <Cloud size={14} className="text-blue-600" />
+              <span>Google Cloud Backup & Snapshots Manager</span>
+            </Button>
+          </div>
+        )}
+
+        <div className="flex gap-2 pt-2">
+          <Button variant="ghost" onClick={onClose} className="flex-1 justify-center">
+            Cancel
+          </Button>
+          <Button variant="primary" className="flex-1 justify-center" onClick={save} disabled={saving}>
+            {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
+            <span>Save & Sync to Cloud</span>
+          </Button>
+        </div>
       </div>
-      <Field label="Owner PIN"><Input value={f.ownerPin} onChange={(e) => setF({ ...f, ownerPin: e.target.value })} /></Field>
-      <Button variant="primary" className="w-full justify-center mt-2" onClick={save}><Save size={15} /> Save Settings</Button>
     </Modal>
   );
 }
@@ -818,19 +1134,29 @@ export function OwnerApp({
   state,
   setState,
   onSignOut,
+  onReplayIntro,
   setToasts,
 }: {
   state: AppState;
   setState: React.Dispatch<React.SetStateAction<AppState>>;
   onSignOut: () => void;
+  onReplayIntro?: () => void;
   setToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>>;
 }) {
   const [tab, setTab] = useState("dashboard");
   const [showSettings, setShowSettings] = useState(false);
+  const [showCloudBackup, setShowCloudBackup] = useState(false);
+  const [showGoogleSheets, setShowGoogleSheets] = useState(false);
   const pendingLeaves = state.leaves.filter((l) => l.status === "pending").length;
 
   const tabs = [
     { key: "dashboard", label: "Dashboard", icon: Home },
+    {
+      key: "broadcasts",
+      label: "Broadcasts",
+      icon: Megaphone,
+      badge: (state.broadcasts || []).length > 0 ? (state.broadcasts || []).length : undefined,
+    },
     { key: "employees", label: "Employees", icon: Users },
     { key: "attendance", label: "Attendance", icon: Calendar },
     { key: "leave", label: "Leave", icon: Umbrella, badge: pendingLeaves },
@@ -847,18 +1173,84 @@ export function OwnerApp({
       activeTab={tab}
       setActiveTab={setTab}
       right={
-        <button onClick={() => setShowSettings(true)} className="p-1.5 rounded hover:bg-white/10" title="Settings">
-          <Settings size={18} />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setShowGoogleSheets(true)}
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 text-xs font-semibold border border-emerald-400/30 transition-colors shadow-xs"
+            title="Google Sheets Credentials Sync"
+          >
+            <FileSpreadsheet size={14} className="text-emerald-300" />
+            <span className="hidden sm:inline text-[11px]">Google Sheets</span>
+          </button>
+          <button
+            onClick={() => setShowCloudBackup(true)}
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 transition-colors shadow-xs"
+            title="Google Cloud Backend & Data Backup"
+          >
+            <Cloud size={14} className="text-cyan-300" />
+            <span className="hidden sm:inline text-[11px] text-cyan-100">Cloud Sync</span>
+          </button>
+          {onReplayIntro && (
+            <button
+              onClick={onReplayIntro}
+              className="p-1.5 rounded hover:bg-white/10 text-white/80 hover:text-white transition-colors"
+              title="Play Welcome Video"
+            >
+              <Film size={18} />
+            </button>
+          )}
+          <button onClick={() => setShowSettings(true)} className="p-1.5 rounded hover:bg-white/10" title="Settings">
+            <Settings size={18} />
+          </button>
+        </div>
       }
     >
-      {tab === "dashboard" && <OwnerDashboard state={state} setState={setState} setToasts={setToasts} />}
+      {tab === "dashboard" && (
+        <OwnerDashboard
+          state={state}
+          setState={setState}
+          setToasts={setToasts}
+          onNavigateTab={setTab}
+        />
+      )}
+      {tab === "broadcasts" && (
+        <BroadcastTasksView
+          state={state}
+          setState={setState}
+          setToasts={setToasts}
+        />
+      )}
       {tab === "employees" && <OwnerEmployees state={state} setState={setState} setToasts={setToasts} />}
       {tab === "attendance" && <OwnerAttendance state={state} setState={setState} setToasts={setToasts} />}
       {tab === "leave" && <OwnerLeave state={state} setState={setState} setToasts={setToasts} />}
       {tab === "payroll" && <OwnerPayroll state={state} setState={setState} setToasts={setToasts} />}
       {tab === "reports" && <OwnerReports state={state} setToasts={setToasts} />}
-      {showSettings && <SettingsModal state={state} setState={setState} onClose={() => setShowSettings(false)} setToasts={setToasts} />}
+      {showSettings && (
+        <SettingsModal
+          state={state}
+          setState={setState}
+          onClose={() => setShowSettings(false)}
+          onOpenCloudBackup={() => setShowCloudBackup(true)}
+          onOpenGoogleSheets={() => setShowGoogleSheets(true)}
+          setToasts={setToasts}
+        />
+      )}
+      {showCloudBackup && (
+        <CloudBackupModal
+          state={state}
+          setState={setState}
+          onClose={() => setShowCloudBackup(false)}
+          setToasts={setToasts}
+        />
+      )}
+      {showGoogleSheets && (
+        <GoogleSheetsIntegrationModal
+          state={state}
+          setState={setState}
+          onClose={() => setShowGoogleSheets(false)}
+          setToasts={setToasts}
+        />
+      )}
     </Shell>
   );
 }
