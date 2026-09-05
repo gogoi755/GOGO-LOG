@@ -122,10 +122,6 @@ export interface Settings {
   graceMinutes: number;
   standardHours: number;
   ownerPin: string;
-  googleSpreadsheetId?: string;
-  googleSpreadsheetUrl?: string;
-  googleSheetName?: string;
-  googleAutoSyncNewStaff?: boolean;
 }
 
 export interface AuditLogItem {

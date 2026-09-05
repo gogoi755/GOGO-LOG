@@ -25,11 +25,6 @@ import {
   normalizeAccountId,
   ACTIVE_ACCOUNT_STORAGE_KEY,
 } from "../lib/firebase";
-import {
-  appendShopOwnerToSheet,
-  getCachedGoogleToken,
-  getSavedSheetConfig,
-} from "../lib/googleSheets";
 
 interface LoginScreenProps {
   state: AppState;
@@ -168,24 +163,6 @@ export function LoginScreen({
         toast(setToasts, `Shop "${regShopName}" registered in Google Cloud!`, "success");
         if (typeof window !== "undefined") {
           localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, res.accountId || cleanShopId);
-        }
-
-        // Auto-save shop credentials to Google Sheets if connected
-        const gToken = getCachedGoogleToken();
-        const sheetCfg = getSavedSheetConfig();
-        const sheetId = state.settings.googleSpreadsheetId || sheetCfg?.spreadsheetId;
-        if (gToken && sheetId) {
-          appendShopOwnerToSheet(
-            {
-              shopName: regShopName.trim(),
-              shopId: cleanShopId,
-              ownerId: regOwnerId.trim() || cleanShopId,
-              ownerPassword: regPassword.trim(),
-            },
-            gToken,
-            sheetId,
-            state.settings.googleSheetName || sheetCfg?.sheetName || "Staff Passwords & IDs"
-          ).catch((e) => console.warn("Google Sheet sync error on shop register:", e));
         }
 
         setShowRegisterModal(false);

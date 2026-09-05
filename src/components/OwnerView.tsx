@@ -8,7 +8,7 @@ import {
   ChevronLeft, Search, Download, Edit2, Trash2, Umbrella, Bell, Settings,
   Printer, AlertCircle, TrendingUp, CheckCircle2, XCircle,
   BarChart3, RefreshCw, Save, Home, ListTodo, Film, Cloud, CloudUpload, Database,
-  Eye, EyeOff, Copy, Smartphone, ShieldCheck, KeyRound, Lock, Megaphone, FileSpreadsheet
+  Eye, EyeOff, Copy, Smartphone, ShieldCheck, KeyRound, Lock, Megaphone
 } from "lucide-react";
 import {
   T, displaySerif, todayStr, addDays, getDayStatus, hoursForRecord,
@@ -19,8 +19,6 @@ import { AppState, Employee, LeaveRequest, Payslip, Settings as SettingsType, To
 import { Card, Button, Field, Input, Select, TextArea, Modal, StatCard, Stamp, Shell, toast } from "./UI";
 import { CloudBackupModal } from "./CloudBackupModal";
 import { BroadcastTasksView } from "./BroadcastTasksView";
-import { GoogleSheetsIntegrationModal } from "./GoogleSheetsIntegrationModal";
-import { appendEmployeeToSheet, getCachedGoogleToken } from "../lib/googleSheets";
 import { saveToCloudFirestore, ACTIVE_ACCOUNT_STORAGE_KEY } from "../lib/firebase";
 
 /* ============================================================
@@ -298,27 +296,6 @@ export function OwnerEmployees({
       setState((s) => ({ ...s, employees: [...s.employees, emp] }));
       logAudit("employeeCreated", emp.id, emp.name);
       toast(setToasts, "Employee added");
-
-      // Auto-save to Google Sheets if connected
-      const gToken = getCachedGoogleToken();
-      const gSheetId = state.settings.googleSpreadsheetId;
-      if (gToken && gSheetId && state.settings.googleAutoSyncNewStaff !== false) {
-        appendEmployeeToSheet(
-          emp,
-          { shopName: state.settings.shopName || "GOGO LOG", shopId: state.settings.shopId || "gogolog" },
-          gToken,
-          gSheetId,
-          state.settings.googleSheetName || "Staff Passwords & IDs"
-        )
-          .then((ok) => {
-            if (ok) {
-              toast(setToasts, `Saved ${emp.name}'s ID & Password to Google Sheets!`, "success");
-            }
-          })
-          .catch((err) => {
-            console.warn("Failed to auto-save to Google Sheet:", err);
-          });
-      }
     } else if (modal?.mode === "edit" && modal.emp) {
       setState((s) => ({
         ...s,
@@ -934,14 +911,12 @@ export function SettingsModal({
   setState,
   onClose,
   onOpenCloudBackup,
-  onOpenGoogleSheets,
   setToasts,
 }: {
   state: AppState;
   setState: React.Dispatch<React.SetStateAction<AppState>>;
   onClose: () => void;
   onOpenCloudBackup?: () => void;
-  onOpenGoogleSheets?: () => void;
   setToasts: React.Dispatch<React.SetStateAction<ToastMessage[]>>;
 }) {
   const [f, setF] = useState<SettingsType>({
@@ -1077,26 +1052,6 @@ export function SettingsModal({
           </div>
         </div>
 
-        {onOpenGoogleSheets && (
-          <div className="pt-2 pb-1 border-t border-dashed border-slate-200">
-            <Button
-              variant="ghost"
-              className="w-full justify-center text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300"
-              onClick={() => {
-                onClose();
-                onOpenGoogleSheets();
-              }}
-            >
-              <FileSpreadsheet size={14} className="text-emerald-700" />
-              <span>
-                {state.settings.googleSpreadsheetId
-                  ? "Google Sheets Connected (Sync Staff Passwords & IDs)"
-                  : "Connect with Google Sheets (Save Register IDs & Passwords)"}
-              </span>
-            </Button>
-          </div>
-        )}
-
         {onOpenCloudBackup && (
           <div className="pb-1">
             <Button
@@ -1146,7 +1101,6 @@ export function OwnerApp({
   const [tab, setTab] = useState("dashboard");
   const [showSettings, setShowSettings] = useState(false);
   const [showCloudBackup, setShowCloudBackup] = useState(false);
-  const [showGoogleSheets, setShowGoogleSheets] = useState(false);
   const pendingLeaves = state.leaves.filter((l) => l.status === "pending").length;
 
   const tabs = [
@@ -1174,14 +1128,6 @@ export function OwnerApp({
       setActiveTab={setTab}
       right={
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setShowGoogleSheets(true)}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 text-xs font-semibold border border-emerald-400/30 transition-colors shadow-xs"
-            title="Google Sheets Credentials Sync"
-          >
-            <FileSpreadsheet size={14} className="text-emerald-300" />
-            <span className="hidden sm:inline text-[11px]">Google Sheets</span>
-          </button>
           <button
             onClick={() => setShowCloudBackup(true)}
             className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 transition-colors shadow-xs"
@@ -1231,7 +1177,6 @@ export function OwnerApp({
           setState={setState}
           onClose={() => setShowSettings(false)}
           onOpenCloudBackup={() => setShowCloudBackup(true)}
-          onOpenGoogleSheets={() => setShowGoogleSheets(true)}
           setToasts={setToasts}
         />
       )}
@@ -1240,14 +1185,6 @@ export function OwnerApp({
           state={state}
           setState={setState}
           onClose={() => setShowCloudBackup(false)}
-          setToasts={setToasts}
-        />
-      )}
-      {showGoogleSheets && (
-        <GoogleSheetsIntegrationModal
-          state={state}
-          setState={setState}
-          onClose={() => setShowGoogleSheets(false)}
           setToasts={setToasts}
         />
       )}
